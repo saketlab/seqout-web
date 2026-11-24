@@ -207,7 +207,15 @@ function DetectionBadge({ d }: { d: Detection }) {
         size="1"
         variant={high ? "soft" : "outline"}
         color={trace ? "gray" : FLAG_KIND[kind].color}
-        style={{ cursor: "help", borderStyle: trace ? "dashed" : undefined }}
+        style={{
+          cursor: "help",
+          // outline, not border: no layout shift, and replaces Radix's inset box-shadow
+          ...(trace && {
+            boxShadow: "none",
+            outline: "1px dashed var(--gray-a8)",
+            outlineOffset: "-1px",
+          }),
+        }}
       >
         {name}
         {pct && ` ${pct}%`}
@@ -243,7 +251,7 @@ function FlagsCellRenderer(params: ICellRendererParams<SingleCellSample>) {
     );
   }
   return (
-    <Flex align="center" gap="1" wrap="wrap">
+    <Flex align="center" gap="1" wrap="wrap" py="2">
       {row.detections.map((d) => (
         <DetectionBadge key={d.organism} d={d} />
       ))}
@@ -603,6 +611,8 @@ export default function SingleCellCard({ accession }: { accession: string }) {
         flex: 1,
         minWidth: 240,
         cellRenderer: FlagsCellRenderer,
+        // badges wrap; without this the second line is clipped
+        autoHeight: true,
         sortable: false,
         // detections holds objects; the text filter would match "[object Object]"
         filter: false,
