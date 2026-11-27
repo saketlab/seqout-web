@@ -1340,6 +1340,25 @@ export default function SearchPageBody() {
 
   // Fetch sidebar facet counts alongside text results. Fall back to client-derived
   // counts for geo search or unavailable server facets.
+  const fetchFacets = async (
+    filters: SearchFilterParams,
+    signal: AbortSignal,
+  ) => {
+    let url = `${SERVER_URL}/search/facets?q=${encodeURIComponent(
+      query ?? "",
+    )}${db ? `&db=${db}` : ""}${noExpansion ? "&structured=true" : ""}${ontologyParams(
+      excludeOntology,
+    )}`;
+    // Send active filters so each facet narrows by the others (exclude-self).
+    url = appendFilterParams(url, filters);
+    const res = await fetch(url, { signal: withTimeout(signal) });
+    if (!res.ok) throw new Error("Failed to fetch facets");
+    return res.json() as Promise<{
+      facets: SearchFacets;
+      total?: number | null;
+      max_rank?: number | null;
+    }>;
+  };
   const { data: facetsResponse, isLoading: facetsLoading } = useQuery({
     queryKey: [
       "search-facets",
@@ -1349,28 +1368,30 @@ export default function SearchPageBody() {
       noExpansion,
       excludeOntologyKey,
     ],
-    queryFn: async ({ signal }) => {
-      let url = `${SERVER_URL}/search/facets?q=${encodeURIComponent(
-        query ?? "",
-      )}${db ? `&db=${db}` : ""}${noExpansion ? "&structured=true" : ""}${ontologyParams(
-        excludeOntology,
-      )}`;
-      // Send active filters so each facet narrows by the others (exclude-self).
-      url = appendFilterParams(url, searchFilters);
-      const res = await fetch(url, { signal: withTimeout(signal) });
-      if (!res.ok) throw new Error("Failed to fetch facets");
-      return res.json() as Promise<{
-        facets: SearchFacets;
-        total?: number | null;
-        max_rank?: number | null;
-      }>;
-    },
+    queryFn: ({ signal }) => fetchFacets(searchFilters, signal),
     enabled: !isGeoSearch && !!query,
     // Instant-apply filters refetch on every tick; hold the previous facets so
     // the sidebar counts don't blank out between them.
     placeholderData: (prev) => prev,
   });
   const serverFacets = facetsResponse?.facets;
+
+  // "All organisms" count = total with every filter EXCEPT organism. Same query
+  // key as the facets fetch made before the organism was picked, so it is
+  // normally a react-query cache hit rather than a new request.
+  const filtersWithoutOrganism = { ...searchFilters, organism: null };
+  const { data: allOrganismsFacets } = useQuery({
+    queryKey: [
+      "search-facets",
+      query,
+      db,
+      JSON.stringify(filtersWithoutOrganism),
+      noExpansion,
+      excludeOntologyKey,
+    ],
+    queryFn: ({ signal }) => fetchFacets(filtersWithoutOrganism, signal),
+    enabled: !isGeoSearch && !!query && !!selectedOrganismKey,
+  });
 
   // The exact total is deferred to the (parallel) facets request so /search can
   // return the first page without the expensive full count. Until it lands we
@@ -2145,7 +2166,11 @@ export default function SearchPageBody() {
     serverFacets,
     // Text search knows the exact total up front; geo derives it from its
     // (prefetched) result set, so let the rail fall back to results.length.
-    totalCount: isGeoSearch ? undefined : total,
+    totalCount: isGeoSearch
+      ? undefined
+      : selectedOrganismKey
+        ? (allOrganismsFacets?.total ?? undefined)
+        : total,
     journalResults: journalFilterResults,
     countryResults: countryFilterResults,
     libraryStrategyResults: libraryStrategyFilterResults,
