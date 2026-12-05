@@ -57,7 +57,7 @@ Seqout also has an MCP server to help work with genomic datasets using AI agents
 
 ## CLI, Python & R packages
 
-The `seqout` package is available via PyPI. For docs, go here: https://seqout.org/cli/python/. This can be used as both CLI command and a Python package.
+The `seqout` package is available via PyPI and CRAN. For docs, go here: https://seqout.org/cli/python/. This can be used as both CLI command and a Python package.
 
 Documentation for the R package is available at: https://seqout.org/cli/R
 
