@@ -19,6 +19,18 @@
   <a href="https://seqout.org/mcp/"><img src="https://img.shields.io/badge/MCP-276DC3?logo=modelcontextprotocol&logoColor=white" alt="MCP" height="26" style="border:0;vertical-align:middle"></a>
 </p>
 
+<p align="center">
+  <a href="https://claude.ai/directory/seqout">
+    <img src="https://img.shields.io/badge/Available_on-Claude-D97757?style=for-the-badge&logo=claude&logoColor=white" alt="Available on Claude">
+  </a>
+  <a href="https://pypi.org/project/seqout/">
+    <img src="https://img.shields.io/pypi/v/seqout?style=for-the-badge&logo=pypi&logoColor=white" alt="PyPI">
+  </a>
+  <a href="https://cran.r-project.org/package=seqout">
+    <img src="https://img.shields.io/cran/v/seqout?style=for-the-badge&logo=R&logoColor=white&color=276DC3" alt="CRAN">
+  </a>
+</p>
+
 Seqout is a search engine for finding genomic datasets across NCBI, EMBL-EBI, CNCB-NGDC & DDBJ portals. To learn more about how search works, [read more](https://seqout.org/howsearchworks).
 
 ## Harmonised sample metadata
@@ -43,13 +55,9 @@ We also have an embedding similarity-based 2D map of datasets across seven repos
 
 Seqout also has an MCP server to help work with genomic datasets using AI agents (such as Claude, Codex, Antigravity etc.). Visit [seqout.org/mcp](https://seqout.org/mcp) for more information.
 
-[![Available on Claude](https://img.shields.io/badge/Available_on-Claude-D97757?style=for-the-badge&logo=claude&logoColor=white)](https://claude.ai/directory/seqout)
-
 ## CLI, Python & R packages
 
 The `seqout` package is available via PyPI. For docs, go here: https://seqout.org/cli/python/. This can be used as both CLI command and a Python package.
-
-[![PyPI](https://img.shields.io/pypi/v/seqout?style=for-the-badge&logo=pypi&logoColor=white)](https://pypi.org/project/seqout/)
 
 Documentation for the R package is available at: https://seqout.org/cli/R
 
