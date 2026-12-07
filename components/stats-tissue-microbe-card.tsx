@@ -47,14 +47,14 @@ const GROUPS: {
     label: "Cell-culture contamination",
     tint: "amber",
     blurb:
-      "Mycoplasma from cell culture; the tissue label represents the cell line's sampling site.",
+      "Mycoplasma from cell culture; the tissue label reflects the primary culture's or cell line's tissue of origin.",
   },
   {
     key: "background",
     label: "Reagent and host background",
     tint: "gray",
     blurb:
-      "Kit, skin and gut bacteria (E. coli, C. acnes) and mouse germline retroviruses, found across unrelated tissues.",
+      "Kit, skin and gut bacteria (E. coli, C. acnes) and mouse endogenous retroviruses (MLV, MMTV; murine or vector carryover in human), found across unrelated tissues.",
   },
 ];
 
@@ -66,7 +66,7 @@ function groupOf(c: TissueMicrobeCell): GroupKey {
 
 function why(c: TissueMicrobeCell) {
   if (c.class === "culture") return "cell-culture contaminant";
-  if (c.is_endogenous) return "read off the host genome";
+  if (c.is_endogenous) return "mouse endogenous retrovirus";
   if (c.is_background) return "prevalence-flagged background";
   return c.class;
 }

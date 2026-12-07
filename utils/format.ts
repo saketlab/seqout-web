@@ -41,8 +41,20 @@ export function formatPubDate(value: string | number | null): string | null {
   return raw;
 }
 
+const ORGANISM_DISPLAY_NAMES: Record<string, string> = {
+  Bacteroides_fragilis_rel: "Bacteroides fragilis",
+  EBV_HHV4: "EBV (HHV-4)",
+  HHV6A: "HHV-6A",
+  HHV6B: "HHV-6B",
+  HIV1: "HIV-1",
+  HTLV1: "HTLV-1",
+  InfluenzaA: "Influenza A",
+  InfluenzaB: "Influenza B",
+  Staph_aureus: "Staphylococcus aureus",
+};
+
 export function formatOrganismName(name: string): string {
-  return name.replace(/_/g, " ");
+  return ORGANISM_DISPLAY_NAMES[name] ?? name.replace(/_/g, " ");
 }
 
 export function humanize(value: number): string {
