@@ -60,6 +60,7 @@ export default function robots(): MetadataRoute.Robots {
       { userAgent: "serpstatbot", disallow: "/" },
       { userAgent: "MegaIndex", disallow: "/" },
       { userAgent: "PetalBot", disallow: "/" },
+      { userAgent: "Baiduspider", disallow: "/" },
 
       // AI training, search and agent crawlers
       ...AI_CRAWLERS.map((userAgent) => ({ userAgent, disallow: "/" })),
