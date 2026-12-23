@@ -2,6 +2,7 @@ import {
   BarChartIcon,
   CodeIcon,
   DownloadIcon,
+  FileTextIcon,
   InfoCircledIcon,
   KeyboardIcon,
   MagicWandIcon,
@@ -54,5 +55,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Use with AI agents",
     href: "/mcp",
     icon: createElement(MagicWandIcon),
+  },
+  {
+    label: "Paper",
+    href: "https://www.biorxiv.org/content/early/2026/12/22/2026.12.18.775314",
+    external: true,
+    icon: createElement(FileTextIcon),
   },
 ] as const;

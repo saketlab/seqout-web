@@ -3,6 +3,18 @@ import { LAST_INDEX_REFRESH } from "@/utils/constants";
 export const updateFrequencyAnswer = (date: string) =>
   `We refresh the metadata index on a regular schedule to stay in sync with NCBI and EBI. The last full refresh was on ${date}. New datasets appear within a few days of their public release.`;
 
+export const SEQOUT_BIBTEX = `@article {MukherjeeSeqout2026,
+    author = {Mukherjee, Aniruddha and Reddy, Mukesh and Choudhary, Saket},
+    title = {Assembling harmonised and read-verified cohorts across public sequencing archives},
+    elocation-id = {2026.12.18.775314},
+    year = {2026},
+    doi = {10.64898/2026.12.18.775314},
+    publisher = {Cold Spring Harbor Laboratory},
+    URL = {https://www.biorxiv.org/content/early/2026/12/22/2026.12.18.775314},
+    eprint = {https://www.biorxiv.org/content/early/2026/12/22/2026.12.18.775314.full.pdf},
+    journal = {bioRxiv}
+}`;
+
 export const faqItems = [
   {
     id: "data-sources",
@@ -72,7 +84,8 @@ export const faqItems = [
   {
     id: "cite",
     question: "How do I cite seqout?",
-    answer: "Aniruddha Mukherjee and Saket Choudhary. seqout.org.",
+    answer:
+      "If you have found Seqout helpful for your research, please cite our paper Assembling harmonised and read-verified cohorts across public sequencing archives with the following:",
   },
   {
     id: "open-source",

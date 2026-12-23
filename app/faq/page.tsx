@@ -1,4 +1,9 @@
-import { faqItems, updateFrequencyAnswer } from "@/app/faq/faq-items";
+import {
+  faqItems,
+  SEQOUT_BIBTEX,
+  updateFrequencyAnswer,
+} from "@/app/faq/faq-items";
+import { CodeBlock } from "@/components/api-docs-client";
 import SearchBar from "@/components/search-bar";
 import SectionAnchor from "@/components/section-anchor";
 import { LAST_INDEX_REFRESH, SERVER_API_BASE } from "@/utils/constants";
@@ -34,6 +39,12 @@ const buildFaqJsonLd = (items: typeof faqItems) => ({
 const FAQ_LINK_MAP: Record<string, { text: string; href: string }[]> = {
   api: [{ text: "API Reference", href: "/api-docs" }],
   mcp: [{ text: "MCP page", href: "/mcp" }],
+  cite: [
+    {
+      text: "Assembling harmonised and read-verified cohorts across public sequencing archives",
+      href: "https://www.biorxiv.org/content/early/2026/12/22/2026.12.18.775314",
+    },
+  ],
   "open-source": [
     {
       text: "github.com/saketlab/seqout",
@@ -197,6 +208,7 @@ function FaqItem({
       >
         {links ? renderTextWithLinks(answer, links) : answer}
       </Text>
+      {id === "cite" && <CodeBlock code={SEQOUT_BIBTEX} />}
     </Flex>
   );
 }
