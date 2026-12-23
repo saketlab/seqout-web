@@ -47,6 +47,14 @@ export default function robots(): MetadataRoute.Robots {
         disallow: "/api/",
       },
 
+      // Bing and Baidu overload the server so cap them
+      {
+        userAgent: ["bingbot", "Baiduspider"],
+        allow: "/",
+        disallow: ["/api/", "/s/", "/search"],
+        crawlDelay: 2,
+      },
+
       // SEO crawlers
       { userAgent: "AhrefsBot", disallow: "/" },
       { userAgent: "SemrushBot", disallow: "/" },
@@ -60,7 +68,6 @@ export default function robots(): MetadataRoute.Robots {
       { userAgent: "serpstatbot", disallow: "/" },
       { userAgent: "MegaIndex", disallow: "/" },
       { userAgent: "PetalBot", disallow: "/" },
-      { userAgent: "Baiduspider", disallow: "/" },
 
       // AI training, search and agent crawlers
       ...AI_CRAWLERS.map((userAgent) => ({ userAgent, disallow: "/" })),
