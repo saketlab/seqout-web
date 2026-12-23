@@ -12,13 +12,12 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const accessionMatch = pathname.match(ACCESSION_ROUTE);
 
-  // /p/[accession] has a dedicated markdown route; everything else falls back to a generic one.
-  if (wantsMarkdown(request)) {
+  // /p/[accession] has its own markdown route; Cloudflare converts the other pages.
+  if (accessionMatch?.[1] === "p" && wantsMarkdown(request)) {
     const url = request.nextUrl.clone();
-    url.pathname =
-      accessionMatch?.[1] === "p"
-        ? `/agent/p/${accessionMatch[2]}`
-        : `/agent${pathname}`;
+    // nginx forwards x-forwarded-proto: https, but this server only speaks http
+    url.protocol = "http:";
+    url.pathname = `/agent/p/${accessionMatch[2]}`;
     return NextResponse.rewrite(url);
   }
 
@@ -111,7 +110,5 @@ export const config = {
     "/project/s/:path*",
     "/project/gse/:path*",
     "/technology/singlecell",
-    // Broad match for markdown content negotiation; excludes internal/static paths.
-    "/((?!_next/static|_next/image|agent|api|.*\\.(?:ico|png|jpg|jpeg|svg|webp|gif|css|js|mjs|woff2?|ttf|map|json|xml|txt|webmanifest)$).*)",
   ],
 };

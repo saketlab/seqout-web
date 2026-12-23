@@ -1,4 +1,3 @@
-import { decodeHtmlEntities } from "@/lib/project-og";
 import type { NextRequest } from "next/server";
 
 const WHITESPACE_RE = /\s/g;
@@ -21,20 +20,4 @@ export function markdownResponse(body: string, revalidateSeconds: number) {
       vary: "accept",
     },
   });
-}
-
-const TITLE_RE = /<title>([^<]*)<\/title>/i;
-const DESCRIPTION_RE = /<meta\s+name="description"\s+content="([^"]*)"/i;
-
-/** Pulls <title> and the meta description out of rendered HTML; no DOM parser needed for two tags. */
-export function extractHeadMeta(html: string): {
-  title: string;
-  description: string;
-} {
-  const title = html.match(TITLE_RE)?.[1] ?? "";
-  const description = html.match(DESCRIPTION_RE)?.[1] ?? "";
-  return {
-    title: decodeHtmlEntities(title.trim()),
-    description: decodeHtmlEntities(description.trim()),
-  };
 }
