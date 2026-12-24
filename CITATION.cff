@@ -1,24 +1,18 @@
 cff-version: 1.2.0
-message: If you use seqout, please cite it as below.
-title: "Seqout: metadata harmonisation for genomics data discovery"
-type: software
+message: "If you use Seqout, please cite the following paper."
+title: "Assembling harmonised and read-verified cohorts across public sequencing archives"
+type: article
 authors:
-  - given-names: Aniruddha
-    family-names: Mukherjee
+  - family-names: Mukherjee
+    given-names: Aniruddha
     orcid: "https://orcid.org/0009-0008-1350-6787"
-  - given-names: Mukesh
-    family-names: Reddy
-  - given-names: Saket
-    family-names: Choudhary
+  - family-names: Reddy
+    given-names: Mukesh
+  - family-names: Choudhary
+    given-names: Saket
     email: saketc@iitb.ac.in
     orcid: "https://orcid.org/0000-0001-5202-7633"
-license: BSD-3-Clause
-url: "https://seqout.org"
-repository-code: "https://github.com/saketlab/seqout"
-keywords:
-  - genomics
-  - bioinformatics
-  - metadata
-  - GEO
-  - SRA
-  - ENA
+doi: "10.64898/2026.12.18.775314"
+year: 2026
+publisher: bioRxiv
+url: "https://doi.org/10.64898/2026.12.18.775314"
