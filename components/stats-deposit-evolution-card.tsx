@@ -12,12 +12,12 @@ import {
   MAMMAL_KEYS,
   sharePct,
   toEvolutionYears,
+  withKingdomRest,
 } from "@/utils/deposit-evolution";
 import { humanize } from "@/utils/format";
 import { useReducedMotion } from "@/utils/useReducedMotion";
 import { useDepositEvolution } from "@/utils/useStats";
 import {
-  Box,
   Flex,
   Heading,
   SegmentedControl,
@@ -57,17 +57,27 @@ export default function StatsDepositEvolutionCard() {
   const [unit, setUnit] = useState<EvolutionUnit>("samples");
   const [view, setView] = useState<View>("share");
 
+  const bySource = useMemo(() => {
+    if (!data || dimension !== "species") return data?.[dimension];
+    return Object.fromEntries(
+      Object.entries(data.species).map(([db, points]) => [
+        db,
+        withKingdomRest(points, data.kingdom[db] ?? []),
+      ]),
+    );
+  }, [data, dimension]);
+
   const sources = useMemo(
     () =>
       ["all", ...DB_ORDER].filter(
-        (db) => toEvolutionYears(data?.[dimension]?.[db] ?? [], unit).length > 1,
+        (db) => toEvolutionYears(bySource?.[db] ?? [], unit).length > 1,
       ),
-    [data, dimension, unit],
+    [bySource, unit],
   );
   const source = sources.includes(selectedSource) ? selectedSource : "all";
   const years = useMemo(
-    () => toEvolutionYears(data?.[dimension]?.[source] ?? [], unit),
-    [data, dimension, source, unit],
+    () => toEvolutionYears(bySource?.[source] ?? [], unit),
+    [bySource, source, unit],
   );
 
   return (
@@ -98,7 +108,9 @@ export default function StatsDepositEvolutionCard() {
             >
               <SegmentedControl.Item value="organism">Groups</SegmentedControl.Item>
               <SegmentedControl.Item value="kingdom">Kingdoms</SegmentedControl.Item>
-              <SegmentedControl.Item value="species">Species</SegmentedControl.Item>
+              <SegmentedControl.Item value="species">
+                Species
+              </SegmentedControl.Item>
               <SegmentedControl.Item value="tissue">Tissues</SegmentedControl.Item>
             </SegmentedControl.Root>
             <SegmentedControl.Root
@@ -142,7 +154,12 @@ export default function StatsDepositEvolutionCard() {
           </Text>
         </Flex>
       ) : view === "compare" ? (
-        <CompareYears years={years} dimension={dimension} unit={unit} />
+        <CompareYears
+          years={years}
+          dimension={dimension}
+          source={source}
+          unit={unit}
+        />
       ) : (
         <StackedArea
           years={years}
@@ -338,7 +355,7 @@ function StackedArea({
         <p>
           {`Stacked area chart: ${options.title?.text}, for ${series
             .map((s) => s.name)
-            .join(", ")}. The Compare years view lists the values.`}
+            .join(", ")}. `}
         </p>
       </VisuallyHidden>
       <Chart
@@ -346,7 +363,7 @@ function StackedArea({
         type="area"
         options={options}
         series={series}
-        height={460}
+        height={dimension === "species" ? 520 : 460}
         width="100%"
       />
       <ChartFooter chartId={chartId} />
@@ -357,177 +374,188 @@ function StackedArea({
 function CompareYears({
   years,
   dimension,
+  source,
   unit,
 }: {
   years: EvolutionYear[];
   dimension: EvolutionDimension;
+  source: string;
   unit: EvolutionUnit;
 }) {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+  const reduced = useReducedMotion();
   const [from, setFrom] = useState<number | null>(null);
   const [to, setTo] = useState<number | null>(null);
   const a = years.find((y) => y.year === from) ?? years[0];
   const b = years.find((y) => y.year === to) ?? years[years.length - 1];
+  const chartId = "seqout-deposit-evolution-compare";
 
-  const rows = [
-    ...(dimension === "organism"
-      ? [{ label: "All mammals", keys: MAMMAL_KEYS, bold: true }]
-      : []),
-    ...EVOLUTION_CATEGORIES[dimension].map((c) => ({
-      label: c.label,
-      keys: [c.key],
-      bold: false,
-    })),
-  ].map((r) => ({ ...r, a: sharePct(a, r.keys), b: sharePct(b, r.keys) }));
-  const max = Math.max(...rows.flatMap((r) => [r.a, r.b]), 1);
+  const rows = useMemo(
+    () =>
+      [
+        ...(dimension === "organism"
+          ? [{ label: "All mammals", keys: MAMMAL_KEYS }]
+          : []),
+        ...EVOLUTION_CATEGORIES[dimension].map((c) => ({
+          label: c.label,
+          keys: [c.key],
+        })),
+      ].map((r) => ({
+        label: r.label,
+        a: sharePct(a, r.keys),
+        b: sharePct(b, r.keys),
+      })),
+    [a, b, dimension],
+  );
+
+  const options = useMemo<ApexOptions>(() => {
+    const theme = getApexChartTheme(isDark);
+    const longest = Math.max(...rows.flatMap((r) => [r.a, r.b]), 1);
+    const filename = `${chartId}-${dimension}-${unit}-${source}-${a.year}-${b.year}`;
+    return {
+      chart: {
+        id: chartId,
+        type: "bar",
+        background: theme.background,
+        foreColor: theme.foreColor,
+        toolbar: {
+          show: false,
+          export: { png: { filename }, svg: { filename } },
+        },
+        animations: { enabled: !reduced },
+        events: chartFooterEvents,
+      },
+      title: {
+        text: `${DIMENSION_TITLE[dimension]}, ${a.year} and ${b.year}`,
+        style: {
+          fontSize: "16px",
+          fontWeight: "600",
+          fontFamily: FONT,
+          color: theme.titleColor,
+        },
+      },
+      subtitle: {
+        text: `Share of ${unit}. ${sourceLabel(source)}`,
+        style: {
+          fontSize: "12px",
+          fontFamily: FONT,
+          color: theme.subtitleColor,
+        },
+      },
+      colors: [isDark ? "#60646c" : "#b9bbc6", "#3e63dd"],
+      plotOptions: {
+        bar: {
+          horizontal: true,
+          borderRadius: 2,
+          barHeight: "70%",
+          dataLabels: { position: "top" },
+        },
+      },
+      dataLabels: {
+        enabled: true,
+        textAnchor: "start",
+        offsetX: 8,
+        style: {
+          fontSize: "11px",
+          fontWeight: 400,
+          fontFamily: FONT,
+          colors: [theme.dataLabelColor],
+        },
+        formatter: (v) => `${Number(v).toFixed(1)}%`,
+      },
+      xaxis: {
+        categories: rows.map((r) => `${r.label} (${formatChange(r.b - r.a)})`),
+        // room for the labels past the longest bar
+        max: longest * 1.1,
+        labels: { show: false },
+        axisBorder: { show: false },
+        axisTicks: { show: false },
+      },
+      yaxis: { labels: { maxWidth: 300, style: { fontSize: "12px" } } },
+      legend: {
+        position: "top",
+        horizontalAlign: "left",
+        fontSize: "13px",
+        fontFamily: FONT,
+        labels: { colors: theme.legendLabelColor },
+        onItemClick: { toggleDataSeries: false },
+      },
+      grid: { show: false, padding: { bottom: 16 } },
+      tooltip: { enabled: false },
+      responsive: [
+        {
+          breakpoint: 640,
+          options: {
+            xaxis: { max: longest * 1.5 },
+            yaxis: { labels: { maxWidth: 190, style: { fontSize: "10px" } } },
+          },
+        },
+      ],
+    };
+  }, [rows, a, b, dimension, source, unit, isDark, reduced]);
 
   return (
-    <Flex direction="column" gap="3">
-      <Flex align="center" gap="4" wrap="wrap">
-        <YearSelect
-          label="First year"
-          color="var(--gray-8)"
-          years={years}
-          row={a}
-          onChange={setFrom}
-        />
-        <YearSelect
-          label="Second year"
-          color="var(--accent-9)"
-          years={years}
-          row={b}
-          onChange={setTo}
-        />
+    <>
+      <Flex align="center" gap="4" wrap="wrap" mb="3">
+        <YearSelect label="First year" years={years} row={a} onChange={setFrom} />
+        <YearSelect label="Second year" years={years} row={b} onChange={setTo} />
       </Flex>
-      <Box style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead>
-            <tr>
-              <Th align="left">
-                {DIMENSION_TITLE[dimension]}
-              </Th>
-              <Th align="left">
-                Share of {unit}
-              </Th>
-              <Th align="right">Change</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr
-                key={r.label}
-                style={{ borderTop: "1px solid var(--gray-a4)" }}
-              >
-                <th
-                  scope="row"
-                  style={{
-                    ...CELL,
-                    width: "30%",
-                    textAlign: "left",
-                    whiteSpace: "normal",
-                  }}
-                >
-                  <Text size="2" weight={r.bold ? "bold" : "regular"}>
-                    {r.label}
-                  </Text>
-                </th>
-                <td style={CELL}>
-                  <ShareRow pct={r.a} max={max} color="var(--gray-8)" />
-                  <ShareRow pct={r.b} max={max} color="var(--accent-9)" />
-                </td>
-                <td style={{ ...CELL, textAlign: "right" }}>
-                  <Text size="2" weight={r.bold ? "bold" : "regular"}>
-                    {formatChange(r.b - r.a)}
-                  </Text>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Box>
-    </Flex>
+      <VisuallyHidden asChild>
+        <p>
+          {`Bar chart: ${options.title?.text}. ${rows
+            .map((r) => `${r.label}: ${r.a.toFixed(1)}%, ${r.b.toFixed(1)}%`)
+            .join(". ")}.`}
+        </p>
+      </VisuallyHidden>
+      <Chart
+        key={`${dimension}-${unit}-${source}`}
+        type="bar"
+        options={options}
+        series={[
+          {
+            name: `${a.year} (n = ${Math.round(a.total).toLocaleString()})`,
+            data: rows.map((r) => r.a),
+          },
+          {
+            name: `${b.year} (n = ${Math.round(b.total).toLocaleString()})`,
+            data: rows.map((r) => r.b),
+          },
+        ]}
+        height={130 + rows.length * 44}
+        width="100%"
+      />
+      <ChartFooter chartId={chartId} />
+    </>
   );
 }
 
 function YearSelect({
   label,
-  color,
   years,
   row,
   onChange,
 }: {
   label: string;
-  color: string;
   years: EvolutionYear[];
   row: EvolutionYear;
   onChange: (year: number) => void;
 }) {
   return (
-    <Flex align="center" gap="2">
-      <Box
-        style={{ width: 12, height: 12, borderRadius: 2, background: color }}
-      />
-      <Select.Root
-        size="1"
-        value={String(row.year)}
-        onValueChange={(v) => onChange(Number(v))}
-      >
-        <Select.Trigger aria-label={label} />
-        <Select.Content>
-          {years.map((y) => (
-            <Select.Item key={y.year} value={String(y.year)}>
-              {y.year}
-            </Select.Item>
-          ))}
-        </Select.Content>
-      </Select.Root>
-      <Text size="1" color="gray">
-        n = {Math.round(row.total).toLocaleString()}
-      </Text>
-    </Flex>
-  );
-}
-
-function ShareRow({
-  pct,
-  max,
-  color,
-}: {
-  pct: number;
-  max: number;
-  color: string;
-}) {
-  return (
-    <Flex align="center" gap="2" style={{ height: 16 }}>
-      <Box
-        style={{
-          // leaves room for the value label at the longest bar
-          width: `calc((100% - 56px) * ${pct / max})`,
-          minWidth: 2,
-          height: 12,
-          borderRadius: "0 3px 3px 0",
-          background: color,
-        }}
-      />
-      <Text size="1" color="gray" style={{ fontVariantNumeric: "tabular-nums" }}>
-        {pct.toFixed(1)}%
-      </Text>
-    </Flex>
-  );
-}
-
-function Th({
-  align,
-  children,
-}: {
-  align: "left" | "right";
-  children: React.ReactNode;
-}) {
-  return (
-    <th scope="col" style={{ ...CELL, textAlign: align }}>
-      <Text size="1" color="gray" weight="medium">
-        {children}
-      </Text>
-    </th>
+    <Select.Root
+      size="1"
+      value={String(row.year)}
+      onValueChange={(v) => onChange(Number(v))}
+    >
+      <Select.Trigger aria-label={label} />
+      <Select.Content>
+        {years.map((y) => (
+          <Select.Item key={y.year} value={String(y.year)}>
+            {y.year}
+          </Select.Item>
+        ))}
+      </Select.Content>
+    </Select.Root>
   );
 }
 
@@ -536,10 +564,3 @@ function formatChange(pp: number): string {
   if (rounded === "0.0") return "0.0 pp";
   return `${pp > 0 ? "+" : "\u2212"}${rounded} pp`;
 }
-
-const CELL = {
-  padding: "8px",
-  fontWeight: "inherit",
-  whiteSpace: "nowrap",
-  fontVariantNumeric: "tabular-nums",
-} as const;

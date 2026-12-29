@@ -1,4 +1,3 @@
-import { getMutedSeriesColor } from "@/utils/chart-theme";
 import type { DepositEvolutionPoint, OrganismDepositPoint } from "@/utils/types";
 
 export type EvolutionDimension = "organism" | "kingdom" | "species" | "tissue";
@@ -42,23 +41,32 @@ export const EVOLUTION_CATEGORIES: Record<EvolutionDimension, Category[]> = {
     ["bacteria", "Bacteria"],
     ["metagenomes", "Metagenomes"],
   ]),
+  // Named species in full colour, the rest of each kingdom muted beside them.
   species: [
-    ...withHues([
-      ["human", "Human"],
-      ["mouse", "Mouse"],
-      ["rat", "Rat"],
-      ["zebrafish", "Zebrafish"],
-      ["fruit_fly", "Fruit fly"],
-      ["c_elegans", "C. elegans"],
-      ["yeast", "Budding yeast"],
-      ["arabidopsis", "Arabidopsis"],
-    ]),
+    { key: "human", label: "Human", light: "#257de0", dark: "#338ced" },
+    { key: "mouse", label: "Mouse", light: "#f47230", dark: "#e76624" },
+    { key: "rat", label: "Rat", light: "#00b894", dark: "#00a888" },
+    { key: "zebrafish", label: "Zebrafish", light: "#f2a600", dark: "#d28e05" },
+    { key: "fruit_fly", label: "Fruit fly", light: "#ee7fac", dark: "#e24d8b" },
+    { key: "c_elegans", label: "C. elegans", light: "#008a17", dark: "#0aac23" },
+    { key: "other_animals", label: "Other animals", light: "#a3aec2", dark: "#8794ab" },
+    { key: "arabidopsis", label: "Arabidopsis", light: "#1f7a4d", dark: "#24865a" },
+    { key: "other_plants", label: "Other plants", light: "#a9c79f", dark: "#93b48a" },
+    { key: "yeast", label: "Budding yeast", light: "#a8641a", dark: "#a8641a" },
     {
-      key: "other_species",
-      label: "All other organisms",
-      light: getMutedSeriesColor(false),
-      dark: getMutedSeriesColor(true),
+      key: "other_fungi_protists",
+      label: "Other fungi and protists",
+      light: "#dcc9a3",
+      dark: "#cdb78e",
     },
+    {
+      key: "bacteria_archaea",
+      label: "Bacteria and archaea",
+      light: "#6a4ce2",
+      dark: "#8f7cf0",
+    },
+    { key: "viruses", label: "Viruses", light: "#0f9fb5", dark: "#1fa3b8" },
+    { key: "metagenomes", label: "Metagenomes", light: "#ec4647", dark: "#eb6263" },
   ],
   tissue: withHues([
     ["blood_immune", "Blood and immune"],
@@ -148,4 +156,41 @@ export function organismLine(
     line.push({ x: t.year, y: asShare ? (total ? (n / total) * 100 : 0) : n });
   }
   return line;
+}
+
+const KINGDOM_REST: Record<string, { rest: string; species: string[] }> = {
+  animals: {
+    rest: "other_animals",
+    species: ["human", "mouse", "rat", "zebrafish", "fruit_fly", "c_elegans"],
+  },
+  plants: { rest: "other_plants", species: ["arabidopsis"] },
+  fungi: { rest: "other_fungi_protists", species: ["yeast"] },
+  protists: { rest: "other_fungi_protists", species: [] },
+  bacteria: { rest: "bacteria_archaea", species: [] },
+  archaea: { rest: "bacteria_archaea", species: [] },
+};
+
+/** Replaces the species view's single "other" band with what is left of each kingdom. */
+export function withKingdomRest(
+  species: DepositEvolutionPoint[],
+  kingdoms: DepositEvolutionPoint[],
+): DepositEvolutionPoint[] {
+  const named = species.filter(
+    (p) => p.category !== "other_species" && p.category !== "unclassified",
+  );
+  const rest = kingdoms.map((k) => {
+    const rule = KINGDOM_REST[k.category];
+    if (!rule) return k;
+    const left = { ...k, category: rule.rest };
+    for (const p of named) {
+      if (p.year !== k.year || !rule.species.includes(p.category)) continue;
+      left.samples -= p.samples;
+      left.projects -= p.projects;
+    }
+    // counts are rounded per category, so a remainder can dip below zero
+    left.samples = Math.max(0, left.samples);
+    left.projects = Math.max(0, left.projects);
+    return left;
+  });
+  return [...named, ...rest];
 }

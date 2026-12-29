@@ -4,6 +4,7 @@ import {
   organismLine,
   sharePct,
   toEvolutionYears,
+  withKingdomRest,
 } from "./deposit-evolution";
 
 describe("toEvolutionYears", () => {
@@ -51,5 +52,31 @@ describe("organismLine", () => {
 
   it("divides cumulative shares by everything deposited so far", () => {
     expect(ys(true, true)).toEqual([5, (10 / 300) * 100, 10]);
+  });
+});
+
+describe("withKingdomRest", () => {
+  it("splits the other band by kingdom and keeps the total", () => {
+    const p = (category: string, samples: number) => ({
+      year: 2020,
+      category,
+      samples,
+      projects: samples,
+    });
+    const [year] = toEvolutionYears(
+      withKingdomRest(
+        [p("human", 600), p("mouse", 200), p("other_species", 700)],
+        [p("animals", 1000), p("bacteria", 200), p("viruses", 300)],
+      ),
+      "samples",
+    );
+    expect(year.total).toBe(1500);
+    expect(year.counts).toEqual({
+      human: 600,
+      mouse: 200,
+      other_animals: 200,
+      bacteria_archaea: 200,
+      viruses: 300,
+    });
   });
 });

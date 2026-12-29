@@ -106,12 +106,6 @@ jobs:
             pm2 startOrReload "$BASE/ecosystem.config.js" --update-env
             pm2 save
 
-            ls -1dt "$BASE"/releases/*/ | tail -n +4 | xargs -r rm -rf
-
-            for dir in "$BASE"/releases/*/; do
-              [ "$(readlink -f "$dir")" = "$(readlink -f "$RELEASE")" ] || rm -rf "${dir}.next/cache"
-            done
-
             sleep 3
             curl -f http://127.0.0.1:3002
 
@@ -125,6 +119,12 @@ jobs:
                 echo "::error::pid $PID is serving $SERVING, not $RELEASE"
                 exit 1
               }
+            done
+
+            # Workers still draining can write to an old cache while rm runs.
+            ls -1dt "$BASE"/releases/*/ | tail -n +4 | xargs -r rm -rf || true
+            for dir in "$BASE"/releases/*/; do
+              [ "$(readlink -f "$dir")" = "$WANT" ] || rm -rf "${dir}.next/cache" || true
             done
             echo "Frontend deployment successful"
 
