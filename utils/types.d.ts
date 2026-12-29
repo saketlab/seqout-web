@@ -97,6 +97,34 @@ export type ProjectOverlap = {
   built_at: string;
 };
 
+export type DepositEvolutionPoint = {
+  year: number;
+  category: string;
+  samples: number;
+  projects: number;
+};
+
+/** Points per series: "all" (deduplicated) or one archive. */
+export type DepositEvolution = {
+  organism: Record<string, DepositEvolutionPoint[]>;
+  kingdom: Record<string, DepositEvolutionPoint[]>;
+  species: Record<string, DepositEvolutionPoint[]>;
+  tissue: Record<string, DepositEvolutionPoint[]>;
+  built_at: string;
+};
+
+export type OrganismDepositPoint = {
+  year: number;
+  samples: number;
+  projects: number;
+};
+
+export type OrganismDeposits = {
+  organism: string;
+  series: Record<string, OrganismDepositPoint[]>;
+  totals: Record<string, OrganismDepositPoint[]>;
+};
+
 export type ScQualityPoint = {
   year: number;
   technology: string;

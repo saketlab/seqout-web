@@ -1,4 +1,5 @@
 import SearchBar from "@/components/search-bar";
+import StatsDepositEvolutionCard from "@/components/stats-deposit-evolution-card";
 import StatsEnrichedCard from "@/components/stats-enriched-card";
 import StatsEnrichmentCoverageCard from "@/components/stats-enrichment-coverage-card";
 import StatsGlobalContributionsCard from "@/components/stats-global-contributions-card-lazy";
@@ -48,6 +49,9 @@ export default function StatsPage() {
           </div>
           <div id="growth">
             <StatsGrowthChartCard />
+          </div>
+          <div id="evolution">
+            <StatsDepositEvolutionCard />
           </div>
           <div id="organisms">
             <StatsOrganismGrowthCard />

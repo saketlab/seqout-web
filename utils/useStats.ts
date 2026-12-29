@@ -1,6 +1,7 @@
 import { getJson, getJsonOrNull } from "@/utils/api";
 import { ONTOLOGY_DEFAULT_SORT } from "@/utils/ontology-kinds";
 import type {
+  DepositEvolution,
   EnrichedCoverage,
   EnrichedCrosstab,
   LastUpdated,
@@ -31,6 +32,14 @@ export function useProjectOverlap() {
   return useQuery({
     queryKey: ["project-overlap"],
     queryFn: () => getJson<ProjectOverlap>("/stats/project-overlap"),
+    staleTime: ONE_DAY,
+  });
+}
+
+export function useDepositEvolution() {
+  return useQuery({
+    queryKey: ["deposit-evolution"],
+    queryFn: () => getJson<DepositEvolution>("/stats/deposit-evolution"),
     staleTime: ONE_DAY,
   });
 }

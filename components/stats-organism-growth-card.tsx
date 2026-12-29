@@ -5,6 +5,7 @@ import SectionAnchor from "@/components/section-anchor";
 import { getApexChartTheme } from "@/utils/chart-theme";
 import { SERVER_URL } from "@/utils/constants";
 import { DB_COLORS, DB_DASH, DB_LABELS, DB_ORDER } from "@/utils/db-colors";
+import { type EvolutionUnit, organismLine } from "@/utils/deposit-evolution";
 import { humanize } from "@/utils/format";
 import { fetchJsonWithIndexedDbCache } from "@/utils/indexeddb-cache";
 import { MagnifyingGlassIcon } from "@radix-ui/react-icons";
@@ -24,25 +25,16 @@ import type { ApexOptions } from "apexcharts";
 import { useTheme } from "next-themes";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { OrganismDeposits } from "@/utils/types";
 import { useReducedMotion } from "@/utils/useReducedMotion";
 
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
 type Mode = "absolute" | "percentage";
-type View = "cumulative" | "monthly";
+type View = "cumulative" | "yearly";
 
-interface GrowthPoint {
-  month: string;
-  count: number;
-  cumulative: number;
-}
-
-interface OrganismGrowthResponse {
-  organism: string;
-  mode: string;
-  series: Record<string, GrowthPoint[]>;
-  took_ms: number;
-}
+const ALL = "all";
+const SERIES_ORDER = [ALL, ...DB_ORDER];
 
 interface OrganismTotal {
   organism: string;
@@ -83,12 +75,11 @@ async function fetchOrganismSearch(q: string): Promise<OrganismSearchResponse> {
   );
 }
 
-async function fetchOrganismGrowth(
+async function fetchOrganismDeposits(
   organism: string,
-  mode: Mode,
-): Promise<OrganismGrowthResponse> {
-  return fetchJsonWithIndexedDbCache<OrganismGrowthResponse>(
-    `${SERVER_URL}/stats/organism-growth?organism=${encodeURIComponent(organism)}&mode=${mode}`,
+): Promise<OrganismDeposits> {
+  return fetchJsonWithIndexedDbCache<OrganismDeposits>(
+    `${SERVER_URL}/stats/organism-deposits?organism=${encodeURIComponent(organism)}`,
   );
 }
 
@@ -96,6 +87,7 @@ export default function StatsOrganismGrowthCard() {
   const [organism, setOrganism] = useState<string>("");
   const [commonName, setCommonName] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("absolute");
+  const [unit, setUnit] = useState<EvolutionUnit>("samples");
   const [view, setView] = useState<View>("cumulative");
   const [logScale, setLogScale] = useState(false);
   const [organismQuery, setOrganismQuery] = useState("");
@@ -131,55 +123,49 @@ export default function StatsOrganismGrowthCard() {
     commonName ?? totalsData?.organisms?.[0]?.common_name ?? null;
 
   const { data: growthData, isLoading: growthLoading } = useQuery({
-    queryKey: ["organism-growth", selectedOrganism, mode],
-    queryFn: () => fetchOrganismGrowth(selectedOrganism, mode),
+    queryKey: ["organism-deposits", selectedOrganism],
+    queryFn: () => fetchOrganismDeposits(selectedOrganism),
     staleTime: Infinity,
     enabled: !!selectedOrganism,
   });
 
   const chartSeries = useMemo(() => {
-    if (!growthData?.series) return [];
-    return DB_ORDER.filter((db) => db in growthData.series).map((db) => {
-      const raw = growthData.series[db];
-      const points =
-        view === "cumulative"
-          ? raw.map((p) => ({ month: p.month, count: p.cumulative }))
-          : raw;
-      return {
-        name: DB_LABELS[db] ?? db,
-        data: points.map((p) => ({
-          x: new Date(p.month + "-01").getTime(),
-          y: p.count,
-        })),
-        color: DB_COLORS[db],
-      };
-    });
-  }, [growthData, view]);
-
-  const dashArray = useMemo(() => {
-    if (!growthData?.series) return [];
-    return DB_ORDER.filter((db) => db in growthData.series).map(
-      (db) => DB_DASH[db] ?? 0,
+    if (!growthData) return [];
+    const lines = SERIES_ORDER.filter((db) => growthData.series[db]?.length).map(
+      (db) => ({
+        db,
+        name: db === ALL ? "All archives, deduplicated" : DB_LABELS[db],
+        data: organismLine(
+          growthData.series[db],
+          growthData.totals[db] ?? [],
+          unit,
+          { cumulative: view === "cumulative", asShare: mode === "percentage" },
+        ),
+        color:
+          db === ALL ? getApexChartTheme(isDark).titleColor : DB_COLORS[db],
+      }),
     );
-  }, [growthData]);
+    // the shared tooltip matches series by index, so every line needs every year
+    const years = [
+      ...new Set(lines.flatMap((l) => l.data.map((p) => p.x))),
+    ].sort((a, b) => a - b);
+    return lines.map((l) => {
+      const byYear = new Map(l.data.map((p) => [p.x, p.y]));
+      return { ...l, data: years.map((x) => ({ x, y: byYear.get(x) ?? null })) };
+    });
+  }, [growthData, view, mode, unit, isDark]);
 
-  const xaxisTicks = useMemo(() => {
-    if (!growthData?.series) return undefined;
-    let minYear = 9999;
-    let maxYear = 0;
-    for (const pts of Object.values(growthData.series)) {
-      for (const p of pts as GrowthPoint[]) {
-        const y = parseInt(p.month.slice(0, 4), 10);
-        if (y < minYear) minYear = y;
-        if (y > maxYear) maxYear = y;
-      }
-    }
-    const ticks: number[] = [];
-    for (let y = minYear; y <= maxYear; y++) {
-      ticks.push(new Date(y, 0, 1).getTime());
-    }
-    return ticks;
-  }, [growthData]);
+  const dashArray = useMemo(
+    () => chartSeries.map((s) => DB_DASH[s.db] ?? 0),
+    [chartSeries],
+  );
+
+  const yearRange = useMemo(() => {
+    const years = chartSeries.flatMap((s) => s.data.map((p) => p.x));
+    return years.length
+      ? { min: Math.min(...years), max: Math.max(...years) }
+      : null;
+  }, [chartSeries]);
 
   const chartOptions = useMemo<ApexOptions>(
     () => {
@@ -227,7 +213,7 @@ export default function StatsOrganismGrowthCard() {
         },
       },
       subtitle: {
-        text: `${view === "cumulative" ? "Cumulative" : "Monthly"} ${mode === "percentage" ? "percentage" : "counts"} across GEO, SRA, ENA, DRA, GEA, GSA & ArrayExpress`,
+        text: `${view === "cumulative" ? "Cumulative" : "Yearly"} sequencing ${unit}${mode === "percentage" ? ", share of all organisms" : ""}`,
         align: "left",
         style: {
           fontSize: "12px",
@@ -236,8 +222,8 @@ export default function StatsOrganismGrowthCard() {
         },
       },
       stroke: {
-        curve: "smooth",
-        width: view === "cumulative" ? 2 : 1.5,
+        curve: "straight",
+        width: chartSeries.map((s) => (s.db === ALL ? 3 : 1.5)),
         dashArray,
       },
       fill: {
@@ -248,17 +234,13 @@ export default function StatsOrganismGrowthCard() {
         },
       },
       xaxis: {
-        type: "datetime",
-        tickAmount: xaxisTicks?.length,
+        type: "numeric",
+        min: yearRange?.min,
+        max: yearRange?.max,
+        tickAmount: yearRange ? yearRange.max - yearRange.min : undefined,
+        decimalsInFloat: 0,
         labels: {
-          datetimeUTC: false,
-          formatter: (_value, timestamp) => {
-            if (timestamp == null) return "";
-            const d = new Date(timestamp);
-            return `Jan ${d.getFullYear()}`;
-          },
-          rotate: -45,
-          rotateAlways: false,
+          formatter: (v) => String(Math.round(Number(v))),
           hideOverlappingLabels: true,
         },
       },
@@ -272,7 +254,11 @@ export default function StatsOrganismGrowthCard() {
         },
         title: {
           text:
-            mode === "percentage" ? "% of total experiments" : "Experiments",
+            mode === "percentage"
+              ? `% of all ${unit}`
+              : unit === "samples"
+                ? "Samples"
+                : "Projects",
         },
       },
       dataLabels: { enabled: false },
@@ -286,16 +272,20 @@ export default function StatsOrganismGrowthCard() {
       grid: {
         strokeDashArray: 4,
         borderColor: theme.gridBorderColor,
-        padding: { bottom: 16 },
+        padding: { top: 12, bottom: 16 },
       },
       tooltip: {
         theme: isDark ? "dark" : "light",
-        x: { format: "MMM yyyy" },
+        shared: true,
+        intersect: false,
+        x: { formatter: (v) => String(Math.round(Number(v))) },
         y: {
           formatter: (value) =>
-            mode === "percentage"
-              ? `${value.toFixed(2)}%`
-              : value.toLocaleString(),
+            value == null
+              ? "none"
+              : mode === "percentage"
+                ? `${value.toFixed(2)}%`
+                : Math.round(value).toLocaleString(),
         },
       },
       };
@@ -305,7 +295,9 @@ export default function StatsOrganismGrowthCard() {
       view,
       logScale,
       isDark,
-      xaxisTicks,
+      yearRange,
+      chartSeries,
+      unit,
       selectedOrganism,
       selectedCommonName,
       reduced,
@@ -313,14 +305,8 @@ export default function StatsOrganismGrowthCard() {
     ],
   );
 
-  const formatLabel = (o: {
-    organism: string;
-    common_name: string | null;
-    total: number;
-  }) =>
-    o.common_name
-      ? `${o.organism} (${o.common_name}) - ${humanize(o.total)}`
-      : `${o.organism} - ${humanize(o.total)}`;
+  const formatLabel = (o: { organism: string; common_name: string | null }) =>
+    o.common_name ? `${o.organism} (${o.common_name})` : o.organism;
 
   const defaultItems = useMemo(() => {
     if (!totalsData?.organisms) return [];
@@ -479,6 +465,16 @@ export default function StatsOrganismGrowthCard() {
               <SegmentedControl.Item value="log">Log</SegmentedControl.Item>
             </SegmentedControl.Root>
             <SegmentedControl.Root
+              value={unit}
+              onValueChange={(v) => setUnit(v as EvolutionUnit)}
+              size="1"
+            >
+              <SegmentedControl.Item value="samples">Samples</SegmentedControl.Item>
+              <SegmentedControl.Item value="projects">
+                Projects
+              </SegmentedControl.Item>
+            </SegmentedControl.Root>
+            <SegmentedControl.Root
               value={view}
               onValueChange={(v) => setView(v as View)}
               size="1"
@@ -486,8 +482,8 @@ export default function StatsOrganismGrowthCard() {
               <SegmentedControl.Item value="cumulative">
                 Cumulative
               </SegmentedControl.Item>
-              <SegmentedControl.Item value="monthly">
-                Monthly
+              <SegmentedControl.Item value="yearly">
+                Yearly
               </SegmentedControl.Item>
             </SegmentedControl.Root>
             <SegmentedControl.Root
@@ -504,6 +500,11 @@ export default function StatsOrganismGrowthCard() {
             </SegmentedControl.Root>
           </Flex>
         </Flex>
+        <Text size="1" color="gray">
+          Microarrays excluded. The deduplicated line counts mirrored projects
+          once.
+          {unit === "projects" && " Mixed-species projects are split by sample count."}
+        </Text>
       </Flex>
       {growthLoading || totalsLoading ? (
         <Flex
@@ -541,7 +542,7 @@ export default function StatsOrganismGrowthCard() {
       ) : (
         <Flex align="center" justify="center" style={{ height: 400 }}>
           <Text size="3" color="gray">
-            No experiment data found for this organism.
+            No sequencing data found for this organism.
           </Text>
         </Flex>
       )}
