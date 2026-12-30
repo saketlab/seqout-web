@@ -238,6 +238,9 @@ function StackedArea({
   const isDark = resolvedTheme === "dark";
   const reduced = useReducedMotion();
   const chartId = "seqout-deposit-evolution";
+  const [picked, setPicked] = useState<string | null>(null);
+  const focus = EVOLUTION_CATEGORIES[dimension].find((c) => c.key === picked);
+  const focusKey = focus?.key;
 
   const series = useMemo(
     () =>
@@ -246,16 +249,24 @@ function StackedArea({
         color: isDark ? c.dark : c.light,
         data: years.map((y) => ({
           x: y.year,
-          y: asShare ? sharePct(y, [c.key]) : (y.counts[c.key] ?? 0),
+          // zeroed rather than dropped, so every legend entry stays clickable
+          y:
+            focusKey !== undefined && c.key !== focusKey
+              ? 0
+              : asShare
+                ? sharePct(y, [c.key])
+                : (y.counts[c.key] ?? 0),
         })),
       })),
-    [years, dimension, asShare, isDark],
+    [years, dimension, asShare, isDark, focusKey],
   );
 
   const options = useMemo<ApexOptions>(() => {
     const theme = getApexChartTheme(isDark);
     const filename = `${chartId}-${dimension}-${unit}-${source}`;
     const keys = EVOLUTION_CATEGORIES[dimension].map((c) => c.key);
+    const toggleFocus = (index = -1) =>
+      setPicked((k) => (k === keys[index] ? null : (keys[index] ?? null)));
     const first = years[0].year;
     const last = years[years.length - 1].year;
     return {
@@ -271,13 +282,19 @@ function StackedArea({
         },
         zoom: { enabled: false },
         animations: { enabled: !reduced },
-        events: chartFooterEvents,
+        events: {
+          ...chartFooterEvents,
+          legendClick: (_chart, index) => toggleFocus(index),
+          markerClick: (_e, _chart, opts) => toggleFocus(opts?.seriesIndex),
+        },
       },
       title: {
         text:
-          dimension === "tissue"
-            ? `Tissues in new mammalian sequencing ${unit}`
-            : `${DIMENSION_TITLE[dimension]} in new sequencing ${unit}`,
+          focus
+            ? `${focus.label} in new ${dimension === "tissue" ? "mammalian " : ""}sequencing ${unit}`
+            : dimension === "tissue"
+              ? `Tissues in new mammalian sequencing ${unit}`
+              : `${DIMENSION_TITLE[dimension]} in new sequencing ${unit}`,
         style: {
           fontSize: "16px",
           fontWeight: "600",
@@ -296,6 +313,12 @@ function StackedArea({
       stroke: { curve: "straight", width: 1, colors: [theme.background] },
       fill: { type: "solid", opacity: 0.9 },
       dataLabels: { enabled: false },
+      ...(focus && {
+        markers: {
+          size: keys.map((k) => (k === focus.key ? 4 : 0)),
+          hover: { sizeOffset: 0 },
+        },
+      }),
       xaxis: {
         type: "numeric",
         min: first,
@@ -310,10 +333,10 @@ function StackedArea({
         tooltip: { enabled: false },
       },
       yaxis: {
-        max: asShare ? 100 : undefined,
+        max: asShare && !focus ? 100 : undefined,
         labels: {
           formatter: (v) =>
-            asShare ? `${Math.round(v)}%` : humanize(Math.round(v)),
+            asShare ? `${focus ? v.toFixed(1) : Math.round(v)}%` : humanize(Math.round(v)),
         },
         title: { text: asShare ? `Share of ${unit}` : `New ${unit}` },
       },
@@ -322,9 +345,14 @@ function StackedArea({
         horizontalAlign: "left",
         fontSize: "13px",
         fontFamily: FONT,
-        labels: { colors: theme.legendLabelColor },
-        // hiding a band would leave shares that no longer sum to 100
-        onItemClick: { toggleDataSeries: !asShare },
+        labels: {
+          colors: keys.map((k) =>
+            focus && k !== focus.key
+              ? theme.foreColor
+              : theme.legendLabelColor,
+          ),
+        },
+        onItemClick: { toggleDataSeries: false },
       },
       grid: {
         strokeDashArray: 4,
@@ -334,6 +362,7 @@ function StackedArea({
       tooltip: {
         shared: true,
         intersect: false,
+        enabledOnSeries: focus ? [keys.indexOf(focus.key)] : undefined,
         theme: isDark ? "dark" : "light",
         x: { formatter: (v) => String(Math.round(Number(v))) },
         y: {
@@ -347,10 +376,13 @@ function StackedArea({
         },
       },
     };
-  }, [years, dimension, source, unit, asShare, isDark, reduced]);
+  }, [years, dimension, source, unit, asShare, isDark, reduced, focus]);
 
   return (
     <>
+      <Text size="1" color="gray" mb="2">
+        Click a legend entry to show it alone, again to show all.
+      </Text>
       <VisuallyHidden asChild>
         <p>
           {`Stacked area chart: ${options.title?.text}, for ${series
@@ -359,7 +391,7 @@ function StackedArea({
         </p>
       </VisuallyHidden>
       <Chart
-        key={`${dimension}-${unit}-${asShare}`}
+        key={`${dimension}-${unit}-${asShare}-${focusKey}`}
         type="area"
         options={options}
         series={series}
