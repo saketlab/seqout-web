@@ -486,8 +486,9 @@ function CompareYears({
       },
       dataLabels: {
         enabled: true,
-        textAnchor: "start",
-        offsetX: 8,
+        // Apex moves a "start" label onto any bar shorter than its text
+        textAnchor: "middle",
+        offsetX: 22,
         style: {
           fontSize: "11px",
           fontWeight: 400,
